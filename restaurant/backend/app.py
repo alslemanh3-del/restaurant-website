@@ -5,6 +5,7 @@
 import os
 from flask import Flask, request, jsonify, send_from_directory
 from db import get_db, init_db
+from seed import seed as run_seed
 from config import FRONTEND_DIR, PORT, DEBUG, HOST, RESTAURANT
 
 # إنشاء التطبيق بدون مجلد static افتراضي (نخدم الـfrontend يدويًا)
@@ -216,10 +217,16 @@ def static_files(filename):
 
 
 # =========================================================
+# تهيئة قاعدة البيانات + البيانات الأولية
+# تُنفَّذ عند الاستيراد أيضًا، لأن Railway يشغّل التطبيق عبر gunicorn
+# =========================================================
+run_seed()  # ينشئ الجداول إن لم تكن موجودة، ويملأ البيانات إن كانت فارغة
+
+
+# =========================================================
 # نقطة الإقلاع
 # =========================================================
 if __name__ == "__main__":
-    init_db()  # أنشئ الجداول إن لم تكن موجودة
     print(f"🍽️  خادم مطعم الذوق يعمل على http://localhost:{PORT}")
     print(f"   • الـAPI:       http://localhost:{PORT}/api/health")
     print(f"   • الموقع:      http://localhost:{PORT}/")

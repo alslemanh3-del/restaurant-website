@@ -9,10 +9,12 @@ venv/
 __pycache__/
 *.pyc
 
-# Database and sensitive files
+# Database files (SQLite is local only; Railway uses PostgreSQL)
 restaurant.db
-db.py
-config.py
+flask.log
+
+# Local secrets / environment
+.env
 
 # OS files
 start.bat
