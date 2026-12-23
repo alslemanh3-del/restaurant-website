@@ -1,0 +1,123 @@
+================================================================
+ مطعم الذوق — Backend (Flask + SQLite / PostgreSQL)
+ دليل التشغيل السريع
+================================================================
+
+التقنيات: Flask + SQL خام (بدون ORM)
+  • محليًا: SQLite (ملف restaurant.db)
+  • على Railway: PostgreSQL (عند وجود المتغيّر DATABASE_URL)
+المتطلبات: Python 3.10+ فقط
+
+----------------------------------------------------------------
+1) التثبيت
+----------------------------------------------------------------
+
+افتح الطرفية (Terminal / Command Prompt) في مجلد backend:
+
+    cd restaurant/backend
+    python -m pip install -r requirements.txt
+
+(يثبّت Flask و gunicorn و psycopg[binary].)
+
+----------------------------------------------------------------
+2) تشغيل الخادم محليًا
+----------------------------------------------------------------
+
+    python app.py
+
+عند الإقلاع يُنشئ التطبيق قاعدة restaurant.db وجداولها الأربعة
+ويعبّئها تلقائيًا بـ 6 تصنيفات و15 طبقًا إن كانت فارغة.
+(اختياري: python seed.py لتعبئة البيانات يدويًا.)
+
+سترى:
+    خادم مطعم الذوق يعمل على http://localhost:5000
+    • الـAPI:       http://localhost:5000/api/health
+    • الموقع:      http://localhost:5000/
+
+افتح المتصفح على:  http://localhost:5000
+
+----------------------------------------------------------------
+3) التحقق من العمل
+----------------------------------------------------------------
+
+    curl http://localhost:5000/api/health
+    # {"status":"ok","database":"SQLite","connected":true,"tables":4,...}
+
+    curl http://localhost:5000/api/menu
+    # يرجع قائمة بـ15 طبقًا
+
+افتح الموقع في المتصفح، اذهب لقسم "الحجز"، املأ النموذج وأرسله.
+ستظهر رسالة: "تمّ استلام طلب حجزك بنجاح! رقم المرجع: R-00000X".
+
+للتأكد من حفظ الحجز محليًا:
+
+    python -c "import sqlite3; c=sqlite3.connect('restaurant.db'); [print(r) for r in c.execute('SELECT * FROM reservations')]"
+
+----------------------------------------------------------------
+4) النشر على Railway (ملخّص)
+----------------------------------------------------------------
+
+1. الكود على GitHub (فرع master). كل push إلى master يعيد النشر.
+2. Railway ← New Project ← Deploy from GitHub repo ← restaurant-website.
+3. + New ← Database ← PostgreSQL.
+4. خدمة الموقع ← Settings ← Source ← Root Directory =  restaurant
+   (وليس restaurant/backend: هكذا يخدم Flask مجلد frontend أيضًا.)
+5. خدمة الموقع ← Variables ← Add Reference Variable ← DATABASE_URL
+   (تصبح القيمة: ${{Postgres.DATABASE_URL}})
+6. اضغط Deploy، ثم Settings ← Networking ← Generate Domain.
+
+ملفات التشغيل على Railway:
+    restaurant/Procfile            ← web: gunicorn --chdir backend app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 60
+    restaurant/requirements.txt    ← Flask + gunicorn + psycopg[binary]
+
+تحقق بعد النشر:
+    https://<domain>/                 ← موقع المطعم
+    https://<domain>/api/health       ← database=PostgreSQL و tables=4
+    https://<domain>/api/menu         ← 15 طبقًا
+
+الدليل الكامل: RAILWAY.md
+
+----------------------------------------------------------------
+5) ملاحظات هامة
+----------------------------------------------------------------
+
+• ملف restaurant.db يُنشأ تلقائيًا عند أول تشغيل محلي.
+  لحذفه وإعادة التهيئة محليًا:
+    rm restaurant.db
+    python app.py
+
+• إن وُجد المتغيّر DATABASE_URL يُستخدم PostgreSQL تلقائيًا
+  ويُتجاهل ملف restaurant.db.
+
+• متغيّرات البيئة الاختيارية:
+    DATABASE_URL   رابط PostgreSQL (فارغ = SQLite)
+    DB_PATH        مسار ملف SQLite (الافتراضي: restaurant.db)
+    PORT           منفذ الخادم (الافتراضي: 5000)
+    FLASK_DEBUG    1 لتفعيل وضع التصحيح (الافتراضي: 0)
+
+• لا تستخدم خادم التطوير (app.run) في الإنتاج. على Railway يعمل
+  gunicorn تلقائيًا عبر Procfile.
+
+• الـFrontend موجود في ../frontend/ ويُخدَم تلقائيًا عبر Flask
+  على نفس المنفذ (لا حاجة لخادم منفصل للواجهة).
+
+----------------------------------------------------------------
+بنية الملفات
+----------------------------------------------------------------
+
+app.py                ← خادم Flask (API + خدمة الـFrontend)
+db.py                 ← اتصال قاعدة البيانات (SQLite / PostgreSQL)
+config.py             ← إعدادات (DATABASE_URL، DB_PATH، PORT، FLASK_DEBUG)
+schema.sql            ← مخطط الجداول لـSQLite
+schema_postgres.sql   ← مخطط الجداول لـPostgreSQL
+seed.py               ← بيانات أولية
+requirements.txt      ← Flask + gunicorn + psycopg[binary]
+Procfile              ← أمر التشغيل على Railway
+RAILWAY.md            ← دليل النشر الكامل على Railway
+README.md             ← توثيق شامل (Markdown)
+API.txt               ← مرجع نقاط API (نص عادي)
+restaurant.db         ← قاعدة SQLite المحلية (تلقائي، غير مرفوعة)
+
+================================================================
+© مطعم الذوق — اللاذقية
+================================================================

@@ -19,4 +19,6 @@ flask.log
 # OS files
 start.bat
 SETUP.txt
+# SETUP.txt is tracked only inside the backend docs
+!restaurant/backend/SETUP.txt
 .DS_Store

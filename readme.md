@@ -1,21 +1,23 @@
 ================================================================
-  مطعم الذوق — مشروع كامل في ملف مضغوط واحد
+  مطعم الذوق — موقع كامل (Frontend + Backend)
 ================================================================
 
-الملف الوحيد في هذا المجلد:
-
-    مطعم-الذوق-ملفات-الموقع.zip
-
-يحتوي على كل شيء (Frontend + Backend + الصور + التوثيق):
+بنية المشروع:
     restaurant/
-    ├── frontend/  (index.html, style.css, script.js, standalone.html, img/)
-    └── backend/   (app.py, db.py, schema.sql, seed.py, ... + start.bat)
+    ├── frontend/   (index.html, style.css, script.js, standalone.html, img/)
+    ├── backend/    (app.py, db.py, config.py, seed.py, schema*.sql, ...)
+    ├── Procfile    (أمر التشغيل على Railway)
+    └── requirements.txt (Flask + gunicorn + psycopg[binary] لـRailway)
 
-للتشغيل بعد فك الضغط:
-    cd restaurant\backend
+التشغيل المحلي (SQLite):
+    cd restaurant/backend
     python -m pip install -r requirements.txt
-    python seed.py
-    python app.py      (أو انقر مرتين على start.bat)
+    python app.py
 
 ثم افتح المتصفّح على:  http://localhost:5000
+
+النشر على Railway (PostgreSQL):
+    GitHub ← Railway ← Root Directory = restaurant
+    DATABASE_URL = ${{Postgres.DATABASE_URL}}
+    الدليل الكامل: restaurant/backend/RAILWAY.md
 ================================================================

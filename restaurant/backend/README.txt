@@ -1,14 +1,23 @@
-مجلد الباك إند (Backend)
-========================
-في هذه المرحلة تمّ إنشاء الواجهة الأمامية (Frontend) فقط.
+مجلد الباك إند (Backend) — مطعم الذوق
+=====================================
 
-سيُضاف الباك إند لاحقًا، ويمكن ربطه كالتالي:
-- نموذج الحجز في frontend/script.js جاهز لإرسال البيانات إلى API
-  (انظر الدالة submitReservation داخل الملف — استبدل المحاكاة بـ fetch).
+خادم Flask كامل مع قاعدة بيانات SQL خام:
+  • محليًا: SQLite (ملف restaurant.db) يُنشأ تلقائيًا.
+  • على Railway: PostgreSQL تلقائيًا عبر المتغيّر DATABASE_URL.
 
-بنية مقترحة لاحقًا:
-  backend/
-    ├── server.js        (خادم Express مثلاً)
-    ├── routes/
-    ├── models/
-    └── package.json
+التشغيل المحلي:
+    cd restaurant/backend
+    python -m pip install -r requirements.txt
+    python app.py
+ثم افتح: http://localhost:5000
+
+النشر على Railway:
+    الكود من GitHub ← Root Directory = restaurant
+    Variables: DATABASE_URL = ${{Postgres.DATABASE_URL}}
+    التفاصيل الكاملة في RAILWAY.md
+
+للتوثيق الكامل انظر:
+    README.md    (شرح شامل)
+    SETUP.txt    (دليل تشغيل سريع)
+    API.txt      (مرجع نقاط API)
+    RAILWAY.md   (دليل النشر على Railway)
