@@ -9,7 +9,7 @@
 الملفات المضافة لهذا الغرض:
   requirements.txt      ← Flask + gunicorn + psycopg[binary] (في backend/)
   Procfile              ← أمر التشغيل: gunicorn app:app على المنفذ $PORT (في backend/)
-  restaurant/requirements.txt ← يستدعي backend/requirements.txt (Root Directory = restaurant)
+  restaurant/requirements.txt ← Flask + gunicorn + psycopg[binary] (Root Directory = restaurant)
   restaurant/Procfile         ← يشغّل gunicorn من مجلد backend
   schema_postgres.sql   ← جداول PostgreSQL (تُنشأ تلقائيًا عند الإقلاع)
   config.py             ← يقرأ DATABASE_URL و PORT و DB_PATH من البيئة
