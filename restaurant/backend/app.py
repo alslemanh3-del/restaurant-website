@@ -4,7 +4,7 @@
 # =========================================================
 import os
 from flask import Flask, request, jsonify, send_from_directory
-from db import get_db, init_db
+from db import get_db, init_db, using_postgres
 from seed import seed as run_seed
 from config import FRONTEND_DIR, PORT, DEBUG, HOST, RESTAURANT
 
@@ -30,8 +30,40 @@ def add_cors_headers(resp):
 
 @app.route("/api/health")
 def health():
-    """فحص صحة الخادم."""
-    return jsonify({"status": "ok", "service": RESTAURANT["name"] + " API"})
+    """فحص صحة الخادم وقاعدة البيانات (نوعها وعدد جداولها)."""
+    db_type = "PostgreSQL" if using_postgres() else "SQLite"
+    try:
+        db = get_db()
+        try:
+            if using_postgres():
+                cur = db.execute(
+                    "SELECT COUNT(*) FROM information_schema.tables "
+                    "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+                )
+            else:
+                cur = db.execute(
+                    "SELECT COUNT(*) FROM sqlite_master "
+                    "WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+                )
+            tables = cur.fetchone()[0]
+        finally:
+            db.close()
+    except Exception as exc:
+        return jsonify({
+            "status": "error",
+            "service": RESTAURANT["name"] + " API",
+            "database": db_type,
+            "connected": False,
+            "error": str(exc),
+        }), 503
+
+    return jsonify({
+        "status": "ok",
+        "service": RESTAURANT["name"] + " API",
+        "database": db_type,
+        "connected": True,
+        "tables": tables,
+    })
 
 
 @app.route("/api/info")

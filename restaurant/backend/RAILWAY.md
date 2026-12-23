@@ -46,7 +46,8 @@
 ----------------------------------------------------------------
 3) التحقق بعد النشر
 ----------------------------------------------------------------
-  https://<railway-domain>/api/health   ← يجب أن يرجع {"status":"ok",...}
+  https://<railway-domain>/api/health   ← يجب أن يرجع status=ok و database=PostgreSQL و tables=4
+                                         (إن فشل الاتصال بالقاعدة يرجع 503 مع رسالة الخطأ)
   https://<railway-domain>/api/menu     ← يرجع 15 طبقًا
   https://<railway-domain>/             ← موقع المطعم
   https://<railway-domain>/api/reservations ← الحجوزات المحفوظة في PostgreSQL
