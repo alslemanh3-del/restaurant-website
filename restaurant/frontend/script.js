@@ -58,6 +58,11 @@ const RESTAURANT = {
   },
 };
 
+/* رابط واتساب مع رسالة جاهزة */
+function waLink(message) {
+  return `${RESTAURANT.whatsappHref}?text=${encodeURIComponent(message)}`;
+}
+
 const NAV_LINKS = [
   { id: "home", label: "الرئيسية" },
   { id: "menu", label: "قائمة الطعام" },
@@ -295,8 +300,11 @@ function DishCard({ dish }) {
           <span className="dish-card__rating">
             <Icon.Star /> {dish.rating.toFixed(1)}
           </span>
-          <a href="#reservation" className="dish-card__order" onClick={(e) => { e.preventDefault(); scrollToId("reservation"); }}>
-            اطلبه الآن <Icon.ArrowLeft />
+          <a className="dish-card__order dish-card__order--wa"
+             href={waLink(`مرحباً، بدي أطلب من مطعم الذوق: ${dish.name} (${dish.price} ألف ل.س)`)}
+             target="_blank" rel="noopener noreferrer"
+             aria-label={`اطلب ${dish.name} عبر واتساب`}>
+            <Icon.WhatsApp /> اطلبه عبر واتساب
           </a>
         </div>
       </div>
@@ -679,7 +687,7 @@ function Reservation() {
               <h4>تفاصيل التواصل</h4>
               <ul className="info-card__list">
                 <li><Icon.Phone /> <span><b>اتصال:</b> {RESTAURANT.phone}</span></li>
-                <li><Icon.WhatsApp /> <span><b>واتساب:</b> {RESTAURANT.whatsapp}</span></li>
+                <li><Icon.WhatsApp /> <span><b>واتساب:</b> <a href={waLink("مرحباً، بدي أتواصل مع مطعم الذوق.")} target="_blank" rel="noopener noreferrer">{RESTAURANT.whatsapp}</a></span></li>
                 <li><Icon.Clock /> <span><b>أوقات العمل:</b> {RESTAURANT.hours}</span></li>
               </ul>
             </div>
@@ -828,6 +836,21 @@ function ToTop() {
 }
 
 /* =========================================================
+   زر واتساب العائم — تواصل وطلب سريع
+   ========================================================= */
+function WhatsAppFloat() {
+  return (
+    <a className="wa-float"
+       href={waLink("مرحباً، بدي أتواصل مع مطعم الذوق.")}
+       target="_blank" rel="noopener noreferrer"
+       aria-label="تواصل معنا عبر واتساب" title="تواصل معنا عبر واتساب">
+      <Icon.WhatsApp />
+      <span className="wa-float__label">اطلب عبر واتساب</span>
+    </a>
+  );
+}
+
+/* =========================================================
    التطبيق الرئيسي
    ========================================================= */
 function App() {
@@ -847,6 +870,7 @@ function App() {
       </main>
       <Footer onNavClick={handleNav} />
       <ToTop />
+      <WhatsAppFloat />
     </>
   );
 }

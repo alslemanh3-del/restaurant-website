@@ -26,6 +26,8 @@
   --c-border-strong: rgba(43, 32, 24, 0.22);
 
   --c-success: #1f7a4d;
+  --c-wa: #128c4a;
+  --c-wa-dark: #0c6d39;
   --c-success-bg: #e4f3ea;
   --c-error: #b3261e;
   --c-error-bg: #fbe9e7;
@@ -352,6 +354,12 @@ input, select, textarea { font-family: inherit; font-size: inherit; }
 }
 .dish-card__order:hover { color: var(--c-primary-dark); gap: 0.55rem; }
 .dish-card__order svg { width: 16px; height: 16px; }
+.dish-card__order--wa {
+  background: var(--c-wa); color: #fff; padding: 0.42rem 0.85rem;
+  border-radius: var(--radius-pill); gap: 0.4rem;
+}
+.dish-card__order--wa:hover { background: var(--c-wa-dark); color: #fff; gap: 0.55rem; }
+.dish-card__order--wa svg { width: 15px; height: 15px; }
 
 .menu__empty {
   text-align: center; padding: 3rem 1rem; color: var(--c-text-soft);
@@ -558,6 +566,22 @@ input, select, textarea { font-family: inherit; font-size: inherit; }
 .to-top:hover { background: var(--c-primary-dark); transform: translateY(-3px); }
 .to-top svg { width: 22px; height: 22px; }
 
+/* زر واتساب العائم */
+.wa-float {
+  position: fixed; bottom: 1.4rem; inset-inline-start: 1.4rem; z-index: 950;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.72rem 1.1rem; border-radius: var(--radius-pill);
+  background: var(--c-wa); color: #fff; font-weight: 700; font-size: 0.95rem;
+  box-shadow: 0 10px 28px rgba(18, 140, 74, 0.4);
+  transition: var(--transition);
+}
+.wa-float:hover { background: var(--c-wa-dark); transform: translateY(-3px); }
+.wa-float svg { width: 24px; height: 24px; flex-shrink: 0; }
+@media (max-width: 480px) {
+  .wa-float { padding: 0.72rem; bottom: 1rem; inset-inline-start: 1rem; }
+  .wa-float__label { display: none; }
+}
+
 /* =========================================================
    التجاوب
    ========================================================= */
@@ -594,7 +618,7 @@ input, select, textarea { font-family: inherit; font-size: inherit; }
 
 /* تحسينات الطباعة */
 @media print {
-  .navbar, .nav-toggle, .to-top, .scroll-cue, .hero__actions { display: none; }
+  .navbar, .nav-toggle, .to-top, .wa-float, .scroll-cue, .hero__actions { display: none; }
 }
 
 /* احترام تفضيل تقليل الحركة */
