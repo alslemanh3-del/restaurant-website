@@ -48,3 +48,34 @@ CREATE TABLE IF NOT EXISTS messages (
     message    TEXT    NOT NULL,
     created_at TEXT    DEFAULT (datetime('now'))
 );
+
+-- الطلبات (الأسعار والمجاميع تُحسب في السيرفر)
+CREATE TABLE IF NOT EXISTS orders (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    ref              TEXT,
+    customer_name    TEXT NOT NULL,
+    customer_phone   TEXT NOT NULL,
+    customer_address TEXT NOT NULL,
+    subtotal         REAL NOT NULL DEFAULT 0,
+    tax              REAL NOT NULL DEFAULT 0,
+    delivery         REAL NOT NULL DEFAULT 0,
+    discount         REAL NOT NULL DEFAULT 0,
+    total            REAL NOT NULL DEFAULT 0,
+    payment_url      TEXT,
+    tracking_url     TEXT,
+    status           TEXT DEFAULT 'pending',   -- pending | confirmed | delivered | cancelled
+    created_at       TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id   INTEGER NOT NULL,
+    dish_id    INTEGER,
+    name       TEXT NOT NULL,
+    price      REAL NOT NULL,
+    qty        INTEGER NOT NULL,
+    line_total REAL NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);

@@ -41,7 +41,7 @@
 ----------------------------------------------------------------
 
     curl http://localhost:5000/api/health
-    # {"status":"ok","database":"SQLite","connected":true,"tables":4,...}
+    # {"status":"ok","database":"SQLite","connected":true,"tables":6,...}
 
     curl http://localhost:5000/api/menu
     # يرجع قائمة بـ15 طبقًا

@@ -58,9 +58,81 @@ const RESTAURANT = {
   },
 };
 
-/* رابط واتساب مع رسالة جاهزة */
+/* =========================================================
+   واتساب — روابط wa.me مجانية (بدون API أو مكتبات)
+   ========================================================= */
+const I18N = window.TRANSLATIONS || { ar: {} };
+
+/* كلمة ثابتة من ملف الترجمات */
+function t(key, vars, lang = "ar") {
+  let s = (I18N[lang] && I18N[lang][key]) || (I18N.ar && I18N.ar[key]) || key;
+  if (vars) {
+    Object.keys(vars).forEach((k) => { s = s.replace(new RegExp("\\{" + k + "\\}", "g"), vars[k]); });
+  }
+  return s;
+}
+
+/* يبني رابط wa.me من رقم ونص (يشيل من الرقم كل شي غير الأرقام) */
+function waBuildLink(phone, text) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text || "")}`;
+}
+
+/* يفتح الرابط بتبويب جديد، وإن مُنع يفتحه بنفس الصفحة */
+function waOpen(phone, text) {
+  const url = waBuildLink(phone, text);
+  const win = window.open(url, "_blank");
+  if (win) {
+    try { win.opener = null; } catch (_) { /* لا شيء */ }
+  } else {
+    window.location.href = url;
+  }
+  return url;
+}
+
+/* رابط واتساب مع رسالة جاهزة (لزر التواصل العائم) */
 function waLink(message) {
-  return `${RESTAURANT.whatsappHref}?text=${encodeURIComponent(message)}`;
+  return waBuildLink(RESTAURANT.whatsappHref, message);
+}
+
+/* نص رسالة الطلب المرتّب — كل الأرقام تأتي من الطلب الذي أعاده السيرفر */
+function buildOrderMessage(order, lang = "ar") {
+  const L = I18N[lang] || I18N.ar;
+  const money = (n) => `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${L.currency || ""}`.trim();
+  const lines = [];
+
+  lines.push(`*${t("order_message_title", null, lang)} ${order.ref}*`);
+  lines.push("");
+  (order.items || []).forEach((it) => {
+    lines.push(t("order_item_line", {
+      qty: it.qty,
+      name: it.name,
+      price: money(it.line_total != null ? it.line_total : it.price),
+      currency: "",
+    }, lang).replace(/\s+$/, ""));
+  });
+
+  lines.push("");
+  lines.push(`${t("order_subtotal", null, lang)}: ${money(order.subtotal)}`);
+  lines.push(`${t("order_tax", null, lang)}: ${money(order.tax)}`);
+  lines.push(`${t("order_delivery", null, lang)}: ${money(order.delivery)}`);
+  if (Number(order.discount) > 0) {
+    lines.push(`${t("order_discount", null, lang)}: -${money(order.discount)}`);
+  }
+  lines.push(`*${t("order_total", null, lang)}: ${money(order.total)}*`);
+
+  lines.push("");
+  lines.push(`*${t("order_customer", null, lang)}:*`);
+  lines.push(`${t("order_name", null, lang)}: ${order.customer_name}`);
+  lines.push(`${t("order_phone", null, lang)}: ${order.customer_phone}`);
+  lines.push(`${t("order_address", null, lang)}: ${order.customer_address}`);
+  if (order.payment_url) {
+    lines.push(`${t("order_payment_link", null, lang)}: ${order.payment_url}`);
+  }
+  if (order.tracking_url) {
+    lines.push(`${t("order_tracking_link", null, lang)}: ${order.tracking_url}`);
+  }
+  return lines.join("\n");
 }
 
 const NAV_LINKS = [
@@ -168,7 +240,7 @@ function scrollToId(id) {
 /* =========================================================
    شريط التنقل
    ========================================================= */
-function Navbar({ activeId, onNavClick }) {
+function Navbar({ activeId, onNavClick, cartCount, onOpenCart }) {
   const scrolled = useScrolled(40);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -205,6 +277,10 @@ function Navbar({ activeId, onNavClick }) {
           </nav>
 
           <div className="nav-cta">
+            <button className="nav-cart" aria-label={t("cart_button")} onClick={onOpenCart}>
+              <Icon.Utensils /><span className="nav-cart__label">{t("cart_button")}</span>
+              {cartCount > 0 && <span className="nav-cart__badge">{cartCount}</span>}
+            </button>
             <a href="#reservation" className="btn btn--accent"
                onClick={(e) => { e.preventDefault(); handleNav("reservation"); }}>
               احجز طاولة
@@ -233,6 +309,10 @@ function Navbar({ activeId, onNavClick }) {
             {link.label}
           </a>
         ))}
+        <button className="btn btn--primary btn--block"
+                onClick={() => { setMobileOpen(false); onOpenCart(); }}>
+          <Icon.Utensils /> {t("cart_button")}{cartCount > 0 ? ` (${cartCount})` : ""}
+        </button>
         <a href="#reservation" className="btn btn--accent btn--block"
            onClick={(e) => { e.preventDefault(); handleNav("reservation"); }}>
           احجز طاولة الآن
@@ -283,7 +363,7 @@ function Hero({ onNavClick }) {
 /* =========================================================
    قائمة الطعام
    ========================================================= */
-function DishCard({ dish }) {
+function DishCard({ dish, onAdd }) {
   return (
     <article className="dish-card">
       <div className="dish-card__media">
@@ -300,19 +380,18 @@ function DishCard({ dish }) {
           <span className="dish-card__rating">
             <Icon.Star /> {dish.rating.toFixed(1)}
           </span>
-          <a className="dish-card__order dish-card__order--wa"
-             href={waLink(`مرحباً، بدي أطلب من مطعم الذوق: ${dish.name} (${dish.price} ألف ل.س)`)}
-             target="_blank" rel="noopener noreferrer"
-             aria-label={`اطلب ${dish.name} عبر واتساب`}>
-            <Icon.WhatsApp /> اطلبه عبر واتساب
-          </a>
+          <button className="dish-card__order dish-card__order--add"
+                  onClick={() => onAdd(dish)}
+                  aria-label={`${t("cart_add")}: ${dish.name}`}>
+            <Icon.Plus /> {t("cart_add")}
+          </button>
         </div>
       </div>
     </article>
   );
 }
 
-function Menu() {
+function Menu({ onAdd }) {
   const [active, setActive] = useState("all");
 
   const filtered = useMemo(
@@ -346,7 +425,7 @@ function Menu() {
           {filtered.length === 0 ? (
             <p className="menu__empty">لا توجد أطباق في هذا التصنيف حاليًا.</p>
           ) : (
-            filtered.map((dish) => <DishCard key={dish.id} dish={dish} />)
+            filtered.map((dish) => <DishCard key={dish.id} dish={dish} onAdd={onAdd} />)
           )}
         </div>
       </div>
@@ -851,18 +930,219 @@ function WhatsAppFloat() {
 }
 
 /* =========================================================
+   صفحة الدفع (نافذة الطلب): تحفظ الطلب بالسيرفر ثم تفتح واتساب
+   ========================================================= */
+function CheckoutModal({ cart, onClose, onQtyChange, onRemove, onClear, storePhone }) {
+  const initial = { name: "", phone: "", address: "" };
+  const [values, setValues] = useState(initial);
+  const [errors, setErrors] = useState({});
+  const [status, setStatus] = useState("idle"); // idle | submitting | success | error
+  const [order, setOrder] = useState(null);
+  const [serverError, setServerError] = useState("");
+
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", onKey); };
+  }, [onClose]);
+
+  const money = (n) => `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${t("currency")}`;
+
+  const validate = (v) => {
+    const errs = {};
+    if (v.name.trim().length < 2) errs.name = "الاسم مطلوب (حرفان على الأقل)";
+    const digits = v.phone.replace(/\D/g, "");
+    if (digits.length < 8 || digits.length > 13) errs.phone = "رقم هاتف غير صحيح (8-13 رقمًا)";
+    if (v.address.trim().length < 5) errs.address = "العنوان مطلوب";
+    return errs;
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setValues((v) => ({ ...v, [name]: value }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const errs = validate(values);
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setStatus("error");
+      setServerError("");
+      return;
+    }
+    setStatus("submitting");
+    setServerError("");
+    try {
+      // 1) حفظ الطلب بالسيرفر — الأسعار والمجاميع ترجع من السيرفر
+      const resp = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart.map((i) => ({ id: i.id, qty: i.qty })),
+          customer: { name: values.name, phone: values.phone, address: values.address },
+        }),
+      });
+      let data = {};
+      try { data = await resp.json(); } catch (_) { /* لا شيء */ }
+      if (!resp.ok || !data.ok || !data.order) {
+        const err = new Error(data.error || t("checkout_server_error"));
+        err.errors = data.errors || null;
+        throw err;
+      }
+      const saved = data.order;
+      setOrder(saved);
+      setStatus("success");
+      onClear();
+      // 2) فتح واتساب على رقم المتجر مع تفاصيل الطلب
+      waOpen(storePhone || RESTAURANT.whatsappHref, buildOrderMessage(saved));
+    } catch (err) {
+      if (err.errors) setErrors(err.errors);
+      setServerError(err.message || t("checkout_server_error"));
+      setStatus("error");
+    }
+  };
+
+  return (
+    <div className="checkout" role="dialog" aria-modal="true" aria-label={t("cart_title")} onClick={onClose}>
+      <div className="checkout__panel" onClick={(e) => e.stopPropagation()}>
+        <div className="checkout__head">
+          <h3>{t("cart_title")}</h3>
+          <button className="checkout__close" onClick={onClose} aria-label={t("checkout_close")}><Icon.X /></button>
+        </div>
+
+        {status === "success" && order ? (
+          <div className="checkout__success">
+            <div className="form-alert form-alert--success">
+              <Icon.CheckCircle />
+              <div><strong>{t("checkout_success")}</strong><br />{t("checkout_ref")}: <b>{order.ref}</b></div>
+            </div>
+            <ul className="checkout__summary">
+              {(order.items || []).map((it, i) => (
+                <li key={i}><span>{it.qty} × {it.name}</span><span>{money(it.line_total)}</span></li>
+              ))}
+              <li><span>{t("order_subtotal")}</span><span>{money(order.subtotal)}</span></li>
+              <li><span>{t("order_tax")}</span><span>{money(order.tax)}</span></li>
+              <li><span>{t("order_delivery")}</span><span>{money(order.delivery)}</span></li>
+              {Number(order.discount) > 0 && (
+                <li><span>{t("order_discount")}</span><span>-{money(order.discount)}</span></li>
+              )}
+              <li className="checkout__total"><span>{t("order_total")}</span><span>{money(order.total)}</span></li>
+            </ul>
+            <button className="btn btn--wa btn--block"
+                    onClick={() => waOpen(storePhone || RESTAURANT.whatsappHref, buildOrderMessage(order))}>
+              <Icon.WhatsApp /> {t("checkout_open_again")}
+            </button>
+            <button className="btn btn--ghost-dark btn--block"
+                    onClick={() => waOpen(order.customer_phone, buildOrderMessage(order))}>
+              <Icon.WhatsApp /> {t("checkout_send_customer")}
+            </button>
+            <button className="btn btn--primary btn--block" onClick={onClose}>{t("checkout_close")}</button>
+          </div>
+        ) : cart.length === 0 ? (
+          <div className="checkout__empty">
+            <p>{t("cart_empty")}</p>
+            <button className="btn btn--primary" onClick={() => { onClose(); scrollToId("menu"); }}>{t("cart_browse")}</button>
+          </div>
+        ) : (
+          <form className="checkout__form" onSubmit={handleSubmit} noValidate>
+            {status === "error" && (serverError || Object.keys(errors).length > 0) && (
+              <div className="form-alert form-alert--error">
+                <Icon.AlertCircle />
+                <div>{serverError || "الرجاء تصحيح الحقول المظلّلة قبل الإرسال."}</div>
+              </div>
+            )}
+
+            <ul className="checkout__items">
+              {cart.map((i) => {
+                const d = DISHES.find((x) => x.id === i.id);
+                if (!d) return null;
+                return (
+                  <li key={i.id} className="checkout__item">
+                    <span className="checkout__item-name">{d.name}</span>
+                    <div className="checkout__qty">
+                      <button type="button" onClick={() => onQtyChange(i.id, -1)} aria-label={t("cart_qty_dec")}>−</button>
+                      <b>{i.qty}</b>
+                      <button type="button" onClick={() => onQtyChange(i.id, 1)} aria-label={t("cart_qty_inc")}>+</button>
+                    </div>
+                    <button type="button" className="checkout__remove" onClick={() => onRemove(i.id)}>{t("cart_remove")}</button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className={`field${errors.name ? " field--error" : ""}`}>
+              <label htmlFor="c-name">{t("checkout_name")} <span className="req">*</span></label>
+              <input id="c-name" name="name" type="text" value={values.name} placeholder="مثال: أحمد العلي" onChange={handleChange} />
+              {errors.name && <span className="field__error"><Icon.AlertCircle /> {errors.name}</span>}
+            </div>
+            <div className={`field${errors.phone ? " field--error" : ""}`}>
+              <label htmlFor="c-phone">{t("checkout_phone")} <span className="req">*</span></label>
+              <input id="c-phone" name="phone" type="tel" value={values.phone} placeholder="مثال: 0944221889" onChange={handleChange} dir="ltr" />
+              {errors.phone && <span className="field__error"><Icon.AlertCircle /> {errors.phone}</span>}
+            </div>
+            <div className={`field${errors.address ? " field--error" : ""}`}>
+              <label htmlFor="c-address">{t("checkout_address")} <span className="req">*</span></label>
+              <textarea id="c-address" name="address" rows="2" value={values.address} placeholder="اللاذقية - الحي - الشارع - رقم البناء" onChange={handleChange}></textarea>
+              {errors.address && <span className="field__error"><Icon.AlertCircle /> {errors.address}</span>}
+            </div>
+
+            <button type="submit" className="btn btn--wa btn--block" disabled={status === "submitting"}>
+              <Icon.WhatsApp /> {status === "submitting" ? t("checkout_submitting") : t("checkout_submit")}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================
    التطبيق الرئيسي
    ========================================================= */
 function App() {
   const activeId = useScrollSpy(NAV_LINKS.map((l) => l.id));
   const handleNav = (id) => scrollToId(id);
 
+  const [cart, setCart] = useState(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem("thawq_cart") || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) { return []; }
+  });
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [storePhone, setStorePhone] = useState("");
+
+  useEffect(() => {
+    try { localStorage.setItem("thawq_cart", JSON.stringify(cart)); } catch (_) { /* لا شيء */ }
+  }, [cart]);
+
+  // رقم واتساب المتجر من إعدادات الموقع (السيرفر)
+  useEffect(() => {
+    fetch("/api/info")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((info) => { if (info && info.whatsapp) setStorePhone(info.whatsapp); })
+      .catch(() => { /* يبقى الرقم الافتراضي */ });
+  }, []);
+
+  const addToCart = (dish) => setCart((prev) => {
+    const found = prev.find((i) => i.id === dish.id);
+    if (found) return prev.map((i) => (i.id === dish.id ? { ...i, qty: Math.min(99, i.qty + 1) } : i));
+    return [...prev, { id: dish.id, qty: 1 }];
+  });
+  const changeQty = (id, delta) => setCart((prev) => prev
+    .map((i) => (i.id === id ? { ...i, qty: Math.min(99, i.qty + delta) } : i))
+    .filter((i) => i.qty > 0));
+  const removeFromCart = (id) => setCart((prev) => prev.filter((i) => i.id !== id));
+  const cartCount = cart.reduce((n, i) => n + i.qty, 0);
+
   return (
     <>
-      <Navbar activeId={activeId} onNavClick={handleNav} />
+      <Navbar activeId={activeId} onNavClick={handleNav} cartCount={cartCount} onOpenCart={() => setCheckoutOpen(true)} />
       <main>
         <Hero onNavClick={handleNav} />
-        <Menu />
+        <Menu onAdd={addToCart} />
         <About />
         <Gallery />
         <Reservation />
@@ -871,6 +1151,16 @@ function App() {
       <Footer onNavClick={handleNav} />
       <ToTop />
       <WhatsAppFloat />
+      {checkoutOpen && (
+        <CheckoutModal
+          cart={cart}
+          onClose={() => setCheckoutOpen(false)}
+          onQtyChange={changeQty}
+          onRemove={removeFromCart}
+          onClear={() => setCart([])}
+          storePhone={storePhone}
+        />
+      )}
     </>
   );
 }

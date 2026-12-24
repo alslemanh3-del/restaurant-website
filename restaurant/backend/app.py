@@ -6,7 +6,7 @@ import os
 from flask import Flask, request, jsonify, send_from_directory
 from db import get_db, init_db, using_postgres
 from seed import seed as run_seed
-from config import FRONTEND_DIR, PORT, DEBUG, HOST, RESTAURANT
+from config import FRONTEND_DIR, PORT, DEBUG, HOST, RESTAURANT, TAX_RATE, DELIVERY_FEE, DISCOUNT_RATE
 
 # إنشاء التطبيق بدون مجلد static افتراضي (نخدم الـfrontend يدويًا)
 app = Flask(__name__, static_folder=None)
@@ -207,6 +207,136 @@ def contact():
 
 
 # =========================================================
+# الطلبات
+# ---------------------------------------------------------
+def _order_with_items(db, oid):
+    """إرجاع طلب كامل مع عناصره (الشكل الذي يستهلكه الـFrontend)."""
+    row = db.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone()
+    if not row:
+        return None
+    order = dict(row)
+    items = db.execute(
+        "SELECT dish_id, name, price, qty, line_total FROM order_items "
+        "WHERE order_id = ? ORDER BY id",
+        (oid,),
+    ).fetchall()
+    order["items"] = [dict(i) for i in items]
+    return order
+
+
+@app.route("/api/orders", methods=["GET", "POST", "OPTIONS"])
+def orders():
+    if request.method == "OPTIONS":
+        return jsonify({"ok": True})
+
+    if request.method == "GET":
+        db = get_db()
+        rows = db.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
+        db.close()
+        return jsonify([dict(r) for r in rows])
+
+    # POST: إنشاء طلب جديد — الأسعار والمجاميع تُحسب هنا فقط (من جدول dishes)
+    data = request.get_json(silent=True) or {}
+    customer = data.get("customer") or {}
+    items = data.get("items")
+    errors = {}
+
+    name = str(customer.get("name") or "").strip()
+    phone = str(customer.get("phone") or "").strip()
+    address = str(customer.get("address") or "").strip()
+    if len(name) < 2:
+        errors["name"] = "الاسم مطلوب (حرفان على الأقل)"
+    digits = "".join(c for c in phone if c.isdigit())
+    if len(digits) < 8 or len(digits) > 13:
+        errors["phone"] = "رقم هاتف غير صحيح (8-13 رقمًا)"
+    if len(address) < 5:
+        errors["address"] = "العنوان مطلوب"
+
+    # تجميع الكميات حسب معرّف الطبق
+    wanted = {}
+    if not isinstance(items, list) or not items:
+        errors["items"] = "الطلب فارغ"
+    else:
+        for it in items:
+            try:
+                did = int(it.get("id"))
+                qty = int(it.get("qty"))
+            except (TypeError, ValueError, AttributeError):
+                errors["items"] = "عنصر غير صالح في الطلب"
+                break
+            if did <= 0 or qty < 1 or qty > 99:
+                errors["items"] = "الكمية يجب أن تكون بين 1 و 99"
+                break
+            wanted[did] = wanted.get(did, 0) + qty
+
+    if errors:
+        return jsonify({"ok": False, "errors": errors}), 400
+
+    db = get_db()
+    try:
+        # جلب الأسعار من قاعدة البيانات
+        lines = []
+        for did, qty in wanted.items():
+            dish = db.execute(
+                "SELECT id, name, price FROM dishes WHERE id = ? AND available = 1",
+                (did,),
+            ).fetchone()
+            if not dish:
+                return jsonify({
+                    "ok": False,
+                    "error": "أحد الأطباق غير متوفر",
+                    "errors": {"items": "أحد الأطباق غير متوفر"},
+                    "dish_id": did,
+                }), 400
+            price = round(float(dish["price"]), 2)
+            lines.append({
+                "dish_id": dish["id"],
+                "name": dish["name"],
+                "price": price,
+                "qty": qty,
+                "line_total": round(price * qty, 2),
+            })
+
+        subtotal = round(sum(l["line_total"] for l in lines), 2)
+        tax = round(subtotal * TAX_RATE, 2)
+        delivery = round(DELIVERY_FEE, 2)
+        discount = round(subtotal * DISCOUNT_RATE, 2)
+        total = round(subtotal + tax + delivery - discount, 2)
+
+        cur = db.execute(
+            "INSERT INTO orders (customer_name, customer_phone, customer_address, "
+            "subtotal, tax, delivery, discount, total, status) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
+            (name, phone, address, subtotal, tax, delivery, discount, total),
+        )
+        oid = cur.lastrowid
+        ref = "O-" + str(oid).zfill(6)
+        db.execute("UPDATE orders SET ref = ? WHERE id = ?", (ref, oid))
+        for l in lines:
+            db.execute(
+                "INSERT INTO order_items (order_id, dish_id, name, price, qty, line_total) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (oid, l["dish_id"], l["name"], l["price"], l["qty"], l["line_total"]),
+            )
+        db.commit()
+        order = _order_with_items(db, oid)
+        return jsonify({"ok": True, "order": order}), 201
+    finally:
+        db.close()
+
+
+@app.route("/api/orders/<int:oid>", methods=["GET"])
+def get_order(oid):
+    db = get_db()
+    try:
+        order = _order_with_items(db, oid)
+    finally:
+        db.close()
+    if not order:
+        return jsonify({"ok": False, "error": "الطلب غير موجود"}), 404
+    return jsonify(order)
+
+
 # دوال مساعدة
 # =========================================================
 def validate_reservation(d):
